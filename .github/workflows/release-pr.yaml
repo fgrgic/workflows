@@ -1,0 +1,63 @@
+name: release pr
+
+on:
+  workflow_call:
+    inputs:
+      package-manager:
+        description: pnpm, bun or npm
+        type: string
+        required: true
+      node-version:
+        type: string
+        default: lts/*
+      runner:
+        type: string
+        default: ubuntu-latest
+
+jobs:
+  release:
+    runs-on: ${{ inputs.runner }}
+    concurrency: release-pr-${{ github.ref }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@v6
+
+      - if: inputs.package-manager == 'bun'
+        uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies
+        env:
+          PACKAGE_MANAGER: ${{ inputs.package-manager }}
+        run: |
+          case "$PACKAGE_MANAGER" in
+            pnpm) pnpm install --frozen-lockfile ;;
+            bun) bun install --frozen-lockfile ;;
+            npm) npm ci ;;
+            *) echo "::error::Use pnpm, bun or npm."; exit 1 ;;
+          esac
+
+      - name: Open or update release PR
+        id: changesets
+        uses: changesets/action@v2.1.2
+        with:
+          pr-title: "chore: new release"
+          commit-message: "chore: new release"
+
+      - name: Label release PR
+        if: steps.changesets.outputs.pr-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+        run: |
+          gh label create release 2>/dev/null || true
+          gh pr edit "$PR_NUMBER" --add-label release
