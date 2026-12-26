@@ -1,6 +1,6 @@
 # workflows
 
-Reusable GitHub Actions workflows for your repositories.
+Reusable GitHub Actions workflows for new or existing repositories.
 
 ## available workflows
 
